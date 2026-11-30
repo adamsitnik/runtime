@@ -33,5 +33,19 @@ internal static partial class Interop
             lpFileName = PathInternal.EnsureExtendedPrefixIfNeeded(lpFileName);
             return CreateFilePrivate_IntPtr(lpFileName, dwDesiredAccess, dwShareMode, null, dwCreationDisposition, dwFlagsAndAttributes, IntPtr.Zero);
         }
+
+        /// <summary>
+        /// WARNING: This method does not handle long paths. The caller must provide a null-terminated path that does not need the extended prefix.
+        /// </summary>
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        [LibraryImport(Libraries.Kernel32, EntryPoint = "CreateFileW", SetLastError = true)]
+        internal static unsafe partial IntPtr CreateFile_IntPtr(
+            char* lpFileName,
+            int dwDesiredAccess,
+            FileShare dwShareMode,
+            SECURITY_ATTRIBUTES* lpSecurityAttributes,
+            FileMode dwCreationDisposition,
+            int dwFlagsAndAttributes,
+            IntPtr hTemplateFile);
     }
 }

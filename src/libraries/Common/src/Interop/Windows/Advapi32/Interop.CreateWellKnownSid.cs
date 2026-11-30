@@ -31,6 +31,7 @@ internal static partial class Interop
 
         internal enum WELL_KNOWN_SID_TYPE
         {
+            WinLocalSystemSid = 22,
             WinBuiltinAdministratorsSid = 26,
             WinMediumLabelSid = 67
         }

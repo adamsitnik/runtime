@@ -198,6 +198,11 @@ namespace System.Threading
             }
 
             public CurrentUserSecurityDescriptorInfo(int accessMask)
+                : this(accessMask, administratorsAccessMask: Interop.Kernel32.READ_CONTROL, systemAccessMask: 0, Interop.Advapi32.EXPLICIT_ACCESS_NO_INHERITANCE, protectDacl: false)
+            {
+            }
+
+            public CurrentUserSecurityDescriptorInfo(int accessMask, int administratorsAccessMask, int systemAccessMask, int inheritance, bool protectDacl)
             {
                 this = default; // zero-initialize first in case of exception
                 _token = OpenCurrentToken();
@@ -205,9 +210,9 @@ namespace System.Threading
                 {
                     _tokenUser = GetTokenUser(_token);
                     nint tokenUserSid = GetTokenUserSid(_tokenUser);
-                    _dacl = CreateDacl(tokenUserSid, accessMask);
+                    _dacl = CreateDacl(tokenUserSid, accessMask, administratorsAccessMask, systemAccessMask, inheritance);
                     _sacl = CreateMandatoryLabelAceSacl(_token);
-                    _securityDescriptor = CreateSecurityDescriptor(tokenUserSid, _dacl, _sacl);
+                    _securityDescriptor = CreateSecurityDescriptor(tokenUserSid, _dacl, _sacl, protectDacl);
                 }
                 catch
                 {
@@ -311,7 +316,7 @@ namespace System.Threading
             private static nint GetTokenUserSid(SafeLocalAllocHandle tokenUser) =>
                 tokenUser.Read<nint>(0); // TOKEN_USER.User.Sid
 
-            private static unsafe SafeLocalAllocHandle CreateDacl(nint tokenUserSid, int userAccessMask)
+            private static unsafe SafeLocalAllocHandle CreateDacl(nint tokenUserSid, int userAccessMask, int administratorsAccessMask, int systemAccessMask, int inheritance)
             {
                 // Create an SID for the BUILTIN\Administrators group
                 uint adminGroupSidSize = Interop.Advapi32.SECURITY_MAX_SID_SIZE;
@@ -325,27 +330,50 @@ namespace System.Threading
                     ThrowExceptionForLastError();
                 }
 
-                Interop.Advapi32.EXPLICIT_ACCESS* ea = stackalloc Interop.Advapi32.EXPLICIT_ACCESS[2] { default, default };
+                Interop.Advapi32.EXPLICIT_ACCESS* ea = stackalloc Interop.Advapi32.EXPLICIT_ACCESS[3] { default, default, default };
+                int entryCount = 2;
 
                 // Allow the requested access rights for the token user
                 ea[0].grfAccessPermissions = userAccessMask;
                 ea[0].grfAccessMode = Interop.Advapi32.ACCESS_MODE.SET_ACCESS;
-                ea[0].grfInheritance = Interop.Advapi32.EXPLICIT_ACCESS_NO_INHERITANCE;
+                ea[0].grfInheritance = inheritance;
                 ea[0].Trustee.TrusteeForm = Interop.Advapi32.TRUSTEE_FORM.TRUSTEE_IS_SID;
                 ea[0].Trustee.TrusteeType = Interop.Advapi32.TRUSTEE_TYPE.TRUSTEE_IS_USER;
                 ea[0].Trustee.ptstrName = tokenUserSid;
 
-                // Allow READ_CONTROL for the BUILTIN\Administrators group to enable administrators to read object permissions
+                // By default, allow only READ_CONTROL for the BUILTIN\Administrators group to enable administrators to read object permissions
                 // using a tool like SysInternals accesschk
-                ea[1].grfAccessPermissions = Interop.Kernel32.READ_CONTROL;
+                ea[1].grfAccessPermissions = administratorsAccessMask;
                 ea[1].grfAccessMode = Interop.Advapi32.ACCESS_MODE.SET_ACCESS;
-                ea[1].grfInheritance = Interop.Advapi32.EXPLICIT_ACCESS_NO_INHERITANCE;
+                ea[1].grfInheritance = inheritance;
                 ea[1].Trustee.TrusteeForm = Interop.Advapi32.TRUSTEE_FORM.TRUSTEE_IS_SID;
                 ea[1].Trustee.TrusteeType = Interop.Advapi32.TRUSTEE_TYPE.TRUSTEE_IS_GROUP;
                 ea[1].Trustee.ptstrName = (nint)adminGroupSid;
 
+                uint systemSidSize = Interop.Advapi32.SECURITY_MAX_SID_SIZE;
+                byte* systemSid = stackalloc byte[(int)systemSidSize];
+                if (systemAccessMask != 0)
+                {
+                    if (!Interop.Advapi32.CreateWellKnownSid(
+                            (int)Interop.Advapi32.WELL_KNOWN_SID_TYPE.WinLocalSystemSid,
+                            domainSid: 0,
+                            (nint)systemSid,
+                            ref systemSidSize))
+                    {
+                        ThrowExceptionForLastError();
+                    }
+
+                    ea[2].grfAccessPermissions = systemAccessMask;
+                    ea[2].grfAccessMode = Interop.Advapi32.ACCESS_MODE.SET_ACCESS;
+                    ea[2].grfInheritance = inheritance;
+                    ea[2].Trustee.TrusteeForm = Interop.Advapi32.TRUSTEE_FORM.TRUSTEE_IS_SID;
+                    ea[2].Trustee.TrusteeType = Interop.Advapi32.TRUSTEE_TYPE.TRUSTEE_IS_WELL_KNOWN_GROUP;
+                    ea[2].Trustee.ptstrName = (nint)systemSid;
+                    entryCount++;
+                }
+
                 int error =
-                    Interop.Advapi32.SetEntriesInAcl(cCountOfExplicitEntries: 2, ea, OldAcl: 0, out SafeLocalAllocHandle dacl);
+                    Interop.Advapi32.SetEntriesInAcl(entryCount, ea, OldAcl: 0, out SafeLocalAllocHandle dacl);
                 if (error != Interop.Errors.ERROR_SUCCESS)
                 {
                     dacl.Dispose();
@@ -496,7 +524,8 @@ namespace System.Threading
             private static SafeLocalAllocHandle CreateSecurityDescriptor(
                 nint tokenUserSid,
                 SafeLocalAllocHandle dacl,
-                SafeLocalAllocHandle? sacl)
+                SafeLocalAllocHandle? sacl,
+                bool protectDacl)
             {
                 SafeLocalAllocHandle securityDescriptor =
                     SafeLocalAllocHandle.LocalAlloc(Interop.Advapi32.SECURITY_DESCRIPTOR_MIN_LENGTH);
@@ -540,6 +569,16 @@ namespace System.Threading
                             bSaclPresent: true,
                             sacl.DangerousGetHandle(),
                             bSaclDefaulted: false))
+                    {
+                        ThrowExceptionForLastError();
+                    }
+
+                    // Prevent inheriting any access rules from the parent (only objects that support inheritance, like files, are affected).
+                    if (protectDacl &&
+                        !Interop.Advapi32.SetSecurityDescriptorControl(
+                            securityDescriptor.DangerousGetHandle(),
+                            Interop.Advapi32.SE_DACL_PROTECTED,
+                            Interop.Advapi32.SE_DACL_PROTECTED))
                     {
                         ThrowExceptionForLastError();
                     }
@@ -620,6 +659,116 @@ namespace System.Threading
                     {
                         return false;
                     }
+                }
+
+                return true;
+            }
+
+            /// <summary>
+            /// Checks whether a file system entry is owned by the current user and does not allow access to anybody else,
+            /// optionally with the exception of the BUILTIN\Administrators group and/or SYSTEM.
+            /// </summary>
+            public static unsafe bool IsPrivateFileSystemEntry(SafeHandle fileHandle, bool allowAdministrators, bool allowSystem)
+            {
+                using SafeTokenHandle token = OpenCurrentToken();
+                using SafeLocalAllocHandle tokenUser = GetTokenUser(token);
+                nint tokenUserSid = GetTokenUserSid(tokenUser);
+
+                uint adminGroupSidSize = Interop.Advapi32.SECURITY_MAX_SID_SIZE;
+                byte* adminGroupSid = stackalloc byte[(int)adminGroupSidSize];
+                if (!Interop.Advapi32.CreateWellKnownSid(
+                        (int)Interop.Advapi32.WELL_KNOWN_SID_TYPE.WinBuiltinAdministratorsSid,
+                        domainSid: 0,
+                        (nint)adminGroupSid,
+                        ref adminGroupSidSize))
+                {
+                    ThrowExceptionForLastError();
+                }
+
+                uint systemSidSize = Interop.Advapi32.SECURITY_MAX_SID_SIZE;
+                byte* systemSid = stackalloc byte[(int)systemSidSize];
+                if (allowSystem &&
+                    !Interop.Advapi32.CreateWellKnownSid(
+                        (int)Interop.Advapi32.WELL_KNOWN_SID_TYPE.WinLocalSystemSid,
+                        domainSid: 0,
+                        (nint)systemSid,
+                        ref systemSidSize))
+                {
+                    ThrowExceptionForLastError();
+                }
+
+                using var securityDescriptor = new SafeLocalAllocHandle();
+                nint ownerSid = 0;
+                Interop.Advapi32.ACL* dacl = null;
+                nint securityDescriptorNInt = 0;
+                int error =
+                    (int)
+                    Interop.Advapi32.GetSecurityInfoByHandle(
+                        fileHandle,
+                        (int)Interop.Advapi32.SE_OBJECT_TYPE.SE_FILE_OBJECT,
+                        Interop.Advapi32.OWNER_SECURITY_INFORMATION | Interop.Advapi32.DACL_SECURITY_INFORMATION,
+                        &ownerSid,
+                        null, // sidGroup
+                        (nint*)(&dacl),
+                        null, // sacl
+                        &securityDescriptorNInt);
+                if (error != Interop.Errors.ERROR_SUCCESS)
+                {
+                    ThrowExceptionForError(error);
+                }
+
+                securityDescriptor.SetHandle(securityDescriptorNInt);
+
+                if (!Interop.Advapi32.EqualSid(ownerSid, tokenUserSid))
+                {
+                    return false;
+                }
+
+                // A null DACL grants full access to everyone
+                if (dacl is null)
+                {
+                    return false;
+                }
+
+                for (int i = 0, n = dacl->AceCount; i < n; i++)
+                {
+                    if (!Interop.Advapi32.GetAce(dacl, i, out Interop.Advapi32.ACE* ace))
+                    {
+                        ThrowExceptionForLastError();
+                    }
+
+                    if (ace->Header.AceType == Interop.Advapi32.ACCESS_DENIED_ACE_TYPE)
+                    {
+                        continue;
+                    }
+
+                    // Be conservative: any other ACE type (for example callback or object ACEs) may grant access
+                    if (ace->Header.AceType != Interop.Advapi32.ACCESS_ALLOWED_ACE_TYPE)
+                    {
+                        return false;
+                    }
+
+                    // Inherit-only ACEs don't grant access to the entry itself
+                    if ((ace->Header.AceFlags & Interop.Advapi32.INHERIT_ONLY_ACE) != 0 || ace->Mask == 0)
+                    {
+                        continue;
+                    }
+
+                    nint aceSid = (nint)(&ace->SidStart);
+                    if (Interop.Advapi32.EqualSid(aceSid, tokenUserSid) ||
+                        (allowSystem && Interop.Advapi32.EqualSid(aceSid, (nint)systemSid)))
+                    {
+                        continue;
+                    }
+
+                    // Administrators are always allowed to read the permissions (see CreateDacl)
+                    if (Interop.Advapi32.EqualSid(aceSid, (nint)adminGroupSid) &&
+                        (allowAdministrators || (ace->Mask & ~Interop.Kernel32.READ_CONTROL) == 0))
+                    {
+                        continue;
+                    }
+
+                    return false;
                 }
 
                 return true;

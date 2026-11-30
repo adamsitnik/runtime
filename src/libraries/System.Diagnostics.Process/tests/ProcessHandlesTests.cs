@@ -395,6 +395,43 @@ namespace System.Diagnostics.Tests
             }
         }
 
+        [ConditionalFact(typeof(RemoteExecutor), nameof(RemoteExecutor.IsSupported))]
+        public void InheritedHandles_CanInherit_SafeDirectoryHandle()
+        {
+            string directoryName = $"{nameof(InheritedHandles_CanInherit_SafeDirectoryHandle)}_{Guid.NewGuid():N}";
+            using SafeDirectoryHandle temp = SafeDirectoryHandle.Open(Path.GetTempPath());
+            try
+            {
+                using (SafeDirectoryHandle directory = temp.OpenDirectory(directoryName, DirectoryMode.CreateNew))
+                {
+                    RemoteInvokeOptions options = new();
+                    options.StartInfo.InheritedHandles = [directory];
+
+                    using RemoteInvokeHandle remoteHandle = RemoteExecutor.Invoke(
+                        static (string handleStr) =>
+                        {
+                            using SafeDirectoryHandle inherited = new(nint.Parse(handleStr), ownsHandle: true);
+                            using SafeFileHandle file = inherited.OpenFile("child.txt", FileMode.CreateNew, FileAccess.Write);
+                            RandomAccess.Write(file, [42], fileOffset: 0);
+
+                            return RemoteExecutor.SuccessExitCode;
+                        },
+                        directory.DangerousGetHandle().ToString(),
+                        options);
+                }
+
+                using SafeDirectoryHandle reopened = temp.OpenDirectory(directoryName);
+                using SafeFileHandle created = reopened.OpenFile("child.txt");
+                byte[] buffer = new byte[2];
+                Assert.Equal(1, RandomAccess.Read(created, buffer, fileOffset: 0));
+                Assert.Equal(42, buffer[0]);
+            }
+            finally
+            {
+                temp.DeleteDirectory(directoryName, recursive: true);
+            }
+        }
+
         private static async Task VerifyExpectedOutcome(Stream parentReadStream, RemoteInvokeHandle remoteHandle)
         {
             try

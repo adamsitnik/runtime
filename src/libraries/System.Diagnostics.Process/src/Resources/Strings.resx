@@ -370,7 +370,7 @@
     <value>Invalid process handle.</value>
   </data>
   <data name="InheritedHandles_OnlySelectedSafeHandlesAreSupported" xml:space="preserve">
-    <value>InheritedHandles only supports SafeFileHandle and SafePipeHandle. Other handle types are not supported.</value>
+    <value>InheritedHandles only supports SafeFileHandle, SafePipeHandle and SafeDirectoryHandle. Other handle types are not supported.</value>
   </data>
   <data name="InheritedHandles_MustNotContainStandardHandles" xml:space="preserve">
     <value>InheritedHandles must not contain standard handles. They are always inherited.</value>

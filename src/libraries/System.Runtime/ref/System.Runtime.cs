@@ -16,6 +16,18 @@ namespace Microsoft.Win32.SafeHandles
         protected CriticalHandleZeroOrMinusOneIsInvalid() : base (default(System.IntPtr)) { }
         public override bool IsInvalid { get { throw null; } }
     }
+    public sealed partial class SafeDirectoryHandle : Microsoft.Win32.SafeHandles.SafeHandleZeroOrMinusOneIsInvalid
+    {
+        public SafeDirectoryHandle(System.IntPtr preexistingHandle, bool ownsHandle) : base (default(bool)) { }
+        public override bool IsInvalid { get { throw null; } }
+        public void DeleteDirectory(System.ReadOnlySpan<char> name, bool recursive = false) { }
+        public void DeleteFile(System.ReadOnlySpan<char> name) { }
+        public static Microsoft.Win32.SafeHandles.SafeDirectoryHandle Open(System.ReadOnlySpan<char> path, System.IO.DirectoryAccessPolicy policy = System.IO.DirectoryAccessPolicy.None) { throw null; }
+        public Microsoft.Win32.SafeHandles.SafeDirectoryHandle OpenDirectory(System.ReadOnlySpan<char> name, System.IO.DirectoryMode mode = System.IO.DirectoryMode.Open, System.IO.DirectoryAccessPolicy policy = System.IO.DirectoryAccessPolicy.CurrentUser) { throw null; }
+        public Microsoft.Win32.SafeHandles.SafeFileHandle OpenFile(System.ReadOnlySpan<char> name, System.IO.FileMode mode = System.IO.FileMode.Open, System.IO.FileAccess access = System.IO.FileAccess.Read, System.IO.FileShare share = System.IO.FileShare.Read, System.IO.FileOptions options = System.IO.FileOptions.None, long preallocationSize = (long)0, System.IO.DirectoryAccessPolicy policy = System.IO.DirectoryAccessPolicy.CurrentUser) { throw null; }
+        protected override bool ReleaseHandle() { throw null; }
+        public static bool TryOpen(System.ReadOnlySpan<char> path, [System.Diagnostics.CodeAnalysis.NotNullWhenAttribute(true)] out Microsoft.Win32.SafeHandles.SafeDirectoryHandle? handle, System.IO.DirectoryAccessPolicy policy = System.IO.DirectoryAccessPolicy.None) { throw null; }
+    }
     public sealed partial class SafeFileHandle : Microsoft.Win32.SafeHandles.SafeHandleZeroOrMinusOneIsInvalid
     {
         public static void CreateAnonymousPipe(out Microsoft.Win32.SafeHandles.SafeFileHandle readHandle, out Microsoft.Win32.SafeHandles.SafeFileHandle writeHandle, bool asyncRead = false, bool asyncWrite = false) { throw null; }
@@ -10325,6 +10337,14 @@ namespace System.IO
         public static void SetLastWriteTime(string path, System.DateTime lastWriteTime) { }
         public static void SetLastWriteTimeUtc(string path, System.DateTime lastWriteTimeUtc) { }
     }
+    [System.FlagsAttribute]
+    public enum DirectoryAccessPolicy
+    {
+        None = 0,
+        CurrentUser = 1,
+        Administrators = 2,
+        System = 4,
+    }
     public sealed partial class DirectoryInfo : System.IO.FileSystemInfo
     {
         public DirectoryInfo(string path) { }
@@ -10361,6 +10381,12 @@ namespace System.IO
         public System.IO.FileSystemInfo[] GetFileSystemInfos(string searchPattern, System.IO.EnumerationOptions enumerationOptions) { throw null; }
         public System.IO.FileSystemInfo[] GetFileSystemInfos(string searchPattern, System.IO.SearchOption searchOption) { throw null; }
         public void MoveTo(string destDirName) { }
+    }
+    public enum DirectoryMode : byte
+    {
+        Open = (byte)0,
+        CreateNew = (byte)1,
+        OpenOrCreate = (byte)2,
     }
     public partial class DirectoryNotFoundException : System.IO.IOException
     {

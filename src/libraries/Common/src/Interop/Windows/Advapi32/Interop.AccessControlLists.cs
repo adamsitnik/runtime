@@ -40,6 +40,10 @@ internal static partial class Interop
 
         // Values for ACE_HEADER.AceType
         internal const byte ACCESS_ALLOWED_ACE_TYPE = 0x0;
+        internal const byte ACCESS_DENIED_ACE_TYPE = 0x1;
+
+        // Values for ACE_HEADER.AceFlags
+        internal const byte INHERIT_ONLY_ACE = 0x8;
 
         // Values for MandatoryPolicy in AddMandatoryAce()
         internal const int SYSTEM_MANDATORY_LABEL_NO_WRITE_UP = 0x1;
@@ -108,6 +112,7 @@ internal static partial class Interop
 
         // Constants for EXPLICIT_ACCESS.grfInheritance
         internal const int EXPLICIT_ACCESS_NO_INHERITANCE = 0;
+        internal const int SUB_CONTAINERS_AND_OBJECTS_INHERIT = 3;
 
         internal enum TRUSTEE_FORM
         {

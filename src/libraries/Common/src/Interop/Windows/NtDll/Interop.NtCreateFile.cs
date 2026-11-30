@@ -39,7 +39,8 @@ internal static partial class Interop
             void* eaBuffer = null,
             uint eaLength = 0,
             long* preallocationSize = null,
-            SECURITY_QUALITY_OF_SERVICE* securityQualityOfService = null)
+            SECURITY_QUALITY_OF_SERVICE* securityQualityOfService = null,
+            void* securityDescriptor = null)
         {
             fixed (char* c = &MemoryMarshal.GetReference(path))
             {
@@ -55,6 +56,7 @@ internal static partial class Interop
                     objectAttributes,
                     rootDirectory,
                     securityQualityOfService);
+                attributes.SecurityDescriptor = securityDescriptor;
 
                 IntPtr handle;
                 IO_STATUS_BLOCK statusBlock;
@@ -75,7 +77,8 @@ internal static partial class Interop
             }
         }
 
-        internal static unsafe (uint status, IntPtr handle) NtCreateFile(ReadOnlySpan<char> path, FileMode mode, FileAccess access, FileShare share, FileOptions options, long preallocationSize)
+        internal static unsafe (uint status, IntPtr handle) NtCreateFile(ReadOnlySpan<char> path, FileMode mode, FileAccess access, FileShare share, FileOptions options, long preallocationSize,
+            IntPtr rootDirectory = 0, void* securityDescriptor = null, DesiredAccess additionalAccess = 0, CreateOptions additionalOptions = 0)
         {
             // For mitigating local elevation of privilege attack through named pipes
             // make sure we always call NtCreateFile with SECURITY_ANONYMOUS so that the
@@ -87,15 +90,16 @@ internal static partial class Interop
 
             return CreateFile(
                 path: path,
-                rootDirectory: IntPtr.Zero,
+                rootDirectory: rootDirectory,
                 createDisposition: GetCreateDisposition(mode),
-                desiredAccess: GetDesiredAccess(access, mode, options),
+                desiredAccess: GetDesiredAccess(access, mode, options) | additionalAccess,
                 shareAccess: GetShareAccess(share),
                 fileAttributes: GetFileAttributes(options),
-                createOptions: GetCreateOptions(options),
+                createOptions: GetCreateOptions(options) | additionalOptions,
                 objectAttributes: GetObjectAttributes(share),
                 preallocationSize: &preallocationSize,
-                securityQualityOfService: &securityQualityOfService);
+                securityQualityOfService: &securityQualityOfService,
+                securityDescriptor: securityDescriptor);
         }
 
         private static CreateDisposition GetCreateDisposition(FileMode mode)
@@ -105,7 +109,7 @@ internal static partial class Interop
                 case FileMode.CreateNew:
                     return CreateDisposition.FILE_CREATE;
                 case FileMode.Create:
-                    return CreateDisposition.FILE_SUPERSEDE;
+                    return CreateDisposition.FILE_OVERWRITE_IF; // same as CREATE_ALWAYS used by CreateFile
                 case FileMode.OpenOrCreate:
                 case FileMode.Append: // has extra handling in GetDesiredAccess
                     return CreateDisposition.FILE_OPEN_IF;
@@ -539,7 +543,7 @@ internal static partial class Interop
             /// <summary>
             /// All standard and specific rights. [FILE_ALL_ACCESS]
             /// </summary>
-            FILE_ALL_ACCESS = DELETE | READ_CONTROL | WRITE_DAC | WRITE_OWNER | 0x1FF,
+            FILE_ALL_ACCESS = DELETE | READ_CONTROL | WRITE_DAC | WRITE_OWNER | SYNCHRONIZE | 0x1FF,
 
             /// <summary>
             /// The right to delete the object.

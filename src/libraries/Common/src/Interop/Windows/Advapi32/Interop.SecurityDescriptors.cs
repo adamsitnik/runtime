@@ -54,5 +54,15 @@ internal static partial class Interop
             [MarshalAs(UnmanagedType.Bool)] bool bSaclPresent,
             nint pSacl,
             [MarshalAs(UnmanagedType.Bool)] bool bSaclDefaulted);
+
+        internal const ushort SE_DACL_PROTECTED = 0x1000;
+
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        [LibraryImport(Libraries.Advapi32, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static partial bool SetSecurityDescriptorControl(
+            nint pSecurityDescriptor,
+            ushort ControlBitsOfInterest,
+            ushort ControlBitsToSet);
     }
 }

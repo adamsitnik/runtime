@@ -63,6 +63,11 @@ namespace System.IO.Strategies
         {
             ArgumentException.ThrowIfNullOrEmpty(path);
 
+            ValidateArguments(mode, access, share, bufferSize, options, preallocationSize);
+        }
+
+        internal static void ValidateArguments(FileMode mode, FileAccess access, FileShare share, int bufferSize, FileOptions options, long preallocationSize)
+        {
             // don't include inheritable in our bounds check for share
             FileShare tempshare = share & ~FileShare.Inheritable;
             string? badArg = null;

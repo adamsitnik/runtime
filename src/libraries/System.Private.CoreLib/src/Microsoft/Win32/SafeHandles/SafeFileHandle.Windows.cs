@@ -192,6 +192,26 @@ namespace Microsoft.Win32.SafeHandles
             return fileHandle;
         }
 
+        /// <summary>
+        /// Initializes a pre-allocated instance with a handle opened relative to a <see cref="SafeDirectoryHandle"/>.
+        /// The instance must be allocated before the handle is opened, so an allocation failure can't leak the handle.
+        /// The path is not stored on purpose: such a handle has no trustworthy path.
+        /// </summary>
+        internal void InitializeForRelativeOpen(IntPtr handle, FileAccess access, FileShare share, FileOptions options)
+        {
+            Debug.Assert(IsInvalid && _path is null);
+
+            SetHandle(handle);
+            _fileOptions = options;
+            _lengthCanBeCached = (share & FileShare.Write) == 0 && (access & FileAccess.Write) == 0;
+
+            if ((options & FileOptions.Asynchronous) != 0)
+            {
+                // the handle has not been exposed yet, so we don't need to acquire a lock
+                InitThreadPoolBinding();
+            }
+        }
+
         private static unsafe void Preallocate(string fullPath, long preallocationSize, SafeFileHandle fileHandle)
         {
             var allocationInfo = new Interop.Kernel32.FILE_ALLOCATION_INFO

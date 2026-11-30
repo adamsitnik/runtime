@@ -260,7 +260,7 @@ namespace System.Diagnostics
         /// and the handles from this list. If the list is empty, only the standard handles are inherited.
         /// </para>
         /// <para>
-        /// Only <see cref="SafeFileHandle"/> and <see cref="SafePipeHandle"/> are supported in this list.
+        /// Only <see cref="SafeFileHandle"/>, <see cref="SafePipeHandle"/> and <see cref="SafeDirectoryHandle"/> are supported in this list.
         /// </para>
         /// <para>
         /// Setting this property on Unix systems that do not have native support for controlling handle inheritance
@@ -538,6 +538,7 @@ namespace System.Diagnostics
                     {
                         case SafeFileHandle:
                         case SafePipeHandle:
+                        case SafeDirectoryHandle:
                             break;
                         // As of today, we don't support other handle types because they would work
                         // only on Windows (e.g. Process/Wait handles).
