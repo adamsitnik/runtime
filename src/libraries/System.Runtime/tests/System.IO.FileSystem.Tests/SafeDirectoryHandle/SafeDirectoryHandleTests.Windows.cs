@@ -48,12 +48,11 @@ namespace System.IO.Tests
         }
 
         [Fact]
-        public void TempDirectory_MeetsPolicyThatAllowsAdministratorsAndSystem()
+        public void DirectoryWithInheritedPermissions_MeetsPolicyThatAllowsAdministratorsAndSystem()
         {
-            string temp = Path.GetTempPath();
-
-            using SafeDirectoryHandle handle = SafeDirectoryHandle.Open(temp, DirectoryAccessPolicy.CurrentUser | DirectoryAccessPolicy.Administrators | DirectoryAccessPolicy.System);
-            Assert.Throws<UnauthorizedAccessException>(() => SafeDirectoryHandle.Open(temp, DirectoryAccessPolicy.CurrentUser));
+            // The test directory inherits its permissions, which give access to SYSTEM and Administrators.
+            using SafeDirectoryHandle handle = SafeDirectoryHandle.Open(TestDirectory, DirectoryAccessPolicy.CurrentUser | DirectoryAccessPolicy.Administrators | DirectoryAccessPolicy.System);
+            Assert.Throws<UnauthorizedAccessException>(() => SafeDirectoryHandle.Open(TestDirectory, DirectoryAccessPolicy.CurrentUser));
         }
 
         [Fact]

@@ -123,6 +123,7 @@
     <Compile Include="$(CommonPath)Interop\Unix\System.Native\Interop.LChflags.cs"
              Link="Common\Interop\Unix\Interop.LChflags.cs" />
     <Compile Include="FileInfo\GetSetAttributes.Unix.cs" />
+    <Compile Include="SafeDirectoryHandle\SafeDirectoryHandleTests.Unix.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(TargetPlatformIdentifier)' == 'windows'">
     <Compile Include="Directory\Delete.Windows.cs" />

@@ -30,6 +30,8 @@ namespace Microsoft.Win32.SafeHandles
 
         private SafeDirectoryHandle() : base(ownsHandle: true)
         {
+            // 0 is a valid file descriptor on Unix.
+            SetHandle(new IntPtr(-1));
         }
 
         /// <summary>
@@ -98,6 +100,7 @@ namespace Microsoft.Win32.SafeHandles
         /// <param name="preallocationSize">The initial allocation size in bytes for the file.</param>
         /// <param name="policy">The policy used for a new file, and required from an existing one.</param>
         /// <returns>A handle to the file.</returns>
+        /// <exception cref="PlatformNotSupportedException"><paramref name="options"/> includes <see cref="FileOptions.DeleteOnClose"/> and the current platform is not Windows.</exception>
         public SafeFileHandle OpenFile(ReadOnlySpan<char> name, FileMode mode = FileMode.Open, FileAccess access = FileAccess.Read, FileShare share = FileShare.Read,
             FileOptions options = FileOptions.None, long preallocationSize = 0, DirectoryAccessPolicy policy = DirectoryAccessPolicy.CurrentUser)
         {
@@ -109,6 +112,12 @@ namespace Microsoft.Win32.SafeHandles
                 throw new ArgumentOutOfRangeException(nameof(share), SR.ArgumentOutOfRange_Enum);
             }
             ValidatePolicy(policy);
+            if ((options & FileOptions.DeleteOnClose) != 0 && !OperatingSystem.IsWindows())
+            {
+                // Unix has no such feature: .NET emulates it by deleting the file by its path when the handle is disposed,
+                // which is not reliable for files opened relative to a directory handle.
+                throw new PlatformNotSupportedException(SR.PlatformNotSupported_DeleteOnCloseRelativeToDirectory);
+            }
             ObjectDisposedException.ThrowIf(IsClosed, this);
 
             return OpenFileCore(name, mode, access, share, options, preallocationSize, policy);

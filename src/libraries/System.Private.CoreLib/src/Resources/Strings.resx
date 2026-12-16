@@ -4379,6 +4379,9 @@
   <data name="UnauthorizedAccess_DirectoryAccessPolicyNotMet" xml:space="preserve">
     <value>The path '{0}' does not meet the requested access policy: it is not owned by the current user or it is accessible to others.</value>
   </data>
+  <data name="PlatformNotSupported_DeleteOnCloseRelativeToDirectory" xml:space="preserve">
+    <value>FileOptions.DeleteOnClose is not supported on this platform for files opened relative to a directory handle.</value>
+  </data>
   <data name="InvalidOperation_NotFunctionPointer" xml:space="preserve">
     <value>Method may only be called on a Type for which Type.IsFunctionPointer is true.</value>
   </data>

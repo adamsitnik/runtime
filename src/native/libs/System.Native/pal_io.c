@@ -64,6 +64,10 @@
 #include <sys/param.h>
 #endif
 
+#if HAVE_ACL_TYPE_EXTENDED
+#include <sys/acl.h>
+#endif
+
 #ifdef TARGET_HAIKU
 #include <fs_info.h>
 #endif // TARGET_HAIKU
@@ -281,6 +285,28 @@ int32_t SystemNative_FStat(intptr_t fd, FileStatus* output)
     }
 
     return ret;
+}
+
+int32_t SystemNative_FHasExtendedAcl(intptr_t fd)
+{
+#if HAVE_ACL_TYPE_EXTENDED
+    acl_t acl = acl_get_fd_np(ToFileDescriptor(fd), ACL_TYPE_EXTENDED);
+    if (acl == NULL)
+    {
+        // ENOENT means that the file has no extended ACL.
+        return errno == ENOENT ? 0 : -1;
+    }
+
+    acl_entry_t entry;
+    int32_t result = acl_get_entry(acl, ACL_FIRST_ENTRY, &entry) == 0 ? 1 : 0;
+    acl_free(acl);
+    return result;
+#else
+    // POSIX ACLs (Linux) are limited by the ACL mask, which is reported as the group permission bits,
+    // so the permission bits are enough to tell whether anybody else has access.
+    (void)fd;
+    return 0;
+#endif
 }
 
 int32_t SystemNative_LStat(const char* path, FileStatus* output)
@@ -618,6 +644,17 @@ DIR* SystemNative_OpenDir(const char* path)
     while ((result = opendir(path)) == NULL && errno == EINTR);
 
     return result;
+}
+
+DIR* SystemNative_FdOpenDir(intptr_t fd)
+{
+#if HAVE_FDOPENDIR
+    return fdopendir(ToFileDescriptor(fd));
+#else
+    (void)fd;
+    errno = ENOTSUP;
+    return NULL;
+#endif
 }
 
 int32_t SystemNative_CloseDir(DIR* dir)

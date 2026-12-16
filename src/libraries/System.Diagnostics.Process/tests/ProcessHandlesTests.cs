@@ -399,10 +399,10 @@ namespace System.Diagnostics.Tests
         public void InheritedHandles_CanInherit_SafeDirectoryHandle()
         {
             string directoryName = $"{nameof(InheritedHandles_CanInherit_SafeDirectoryHandle)}_{Guid.NewGuid():N}";
-            using SafeDirectoryHandle temp = SafeDirectoryHandle.Open(Path.GetTempPath());
+            using SafeDirectoryHandle parent = SafeDirectoryHandle.Open(TestDirectory);
             try
             {
-                using (SafeDirectoryHandle directory = temp.OpenDirectory(directoryName, DirectoryMode.CreateNew))
+                using (SafeDirectoryHandle directory = parent.OpenDirectory(directoryName, DirectoryMode.CreateNew))
                 {
                     RemoteInvokeOptions options = new();
                     options.StartInfo.InheritedHandles = [directory];
@@ -420,7 +420,7 @@ namespace System.Diagnostics.Tests
                         options);
                 }
 
-                using SafeDirectoryHandle reopened = temp.OpenDirectory(directoryName);
+                using SafeDirectoryHandle reopened = parent.OpenDirectory(directoryName);
                 using SafeFileHandle created = reopened.OpenFile("child.txt");
                 byte[] buffer = new byte[2];
                 Assert.Equal(1, RandomAccess.Read(created, buffer, fileOffset: 0));
@@ -428,7 +428,7 @@ namespace System.Diagnostics.Tests
             }
             finally
             {
-                temp.DeleteDirectory(directoryName, recursive: true);
+                parent.DeleteDirectory(directoryName, recursive: true);
             }
         }
 

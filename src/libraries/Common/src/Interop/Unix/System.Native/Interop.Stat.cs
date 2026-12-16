@@ -59,6 +59,10 @@ internal static partial class Interop
         [LibraryImport(Libraries.SystemNative, EntryPoint = "SystemNative_FStat", SetLastError = true)]
         internal static unsafe partial int FStat(SafeHandle fd, out FileStatus output);
 
+        /// <summary>Returns 1 if the file has an extended ACL, 0 if it does not or ACLs are not supported, and -1 on error.</summary>
+        [LibraryImport(Libraries.SystemNative, EntryPoint = "SystemNative_FHasExtendedAcl", SetLastError = true)]
+        internal static partial int FHasExtendedAcl(SafeHandle fd);
+
         [LibraryImport(Libraries.SystemNative, EntryPoint = "SystemNative_Stat", StringMarshalling = StringMarshalling.Utf8, SetLastError = true)]
         internal static unsafe partial int Stat(string path, out FileStatus output);
 

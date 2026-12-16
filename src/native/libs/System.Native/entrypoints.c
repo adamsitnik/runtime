@@ -35,6 +35,7 @@
 static const Entry s_sysNative[] =
 {
     DllImportEntry(SystemNative_FStat)
+    DllImportEntry(SystemNative_FHasExtendedAcl)
     DllImportEntry(SystemNative_GetWindowSize)
     DllImportEntry(SystemNative_IsATty)
     DllImportEntry(SystemNative_InitializeTerminalAndSignalHandling)
@@ -72,6 +73,7 @@ static const Entry s_sysNative[] =
     DllImportEntry(SystemNative_ShmUnlink)
     DllImportEntry(SystemNative_ReadDir)
     DllImportEntry(SystemNative_OpenDir)
+    DllImportEntry(SystemNative_FdOpenDir)
     DllImportEntry(SystemNative_CloseDir)
     DllImportEntry(SystemNative_IsAtomicNonInheritablePipeCreationSupported)
     DllImportEntry(SystemNative_Pipe)

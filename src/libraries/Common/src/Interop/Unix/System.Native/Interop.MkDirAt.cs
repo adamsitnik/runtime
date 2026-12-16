@@ -10,5 +10,8 @@ internal static partial class Interop
     {
         [LibraryImport(Libraries.SystemNative, EntryPoint = "SystemNative_MkDirAt", StringMarshalling = StringMarshalling.Utf8, SetLastError = true)]
         internal static partial int MkDirAt(SafeFileHandle directoryHandle, string path, int mode);
+
+        [LibraryImport(Libraries.SystemNative, EntryPoint = "SystemNative_MkDirAt", SetLastError = true)]
+        internal static unsafe partial int MkDirAt(SafeHandle directoryHandle, byte* path, int mode);
     }
 }

@@ -361,6 +361,13 @@ typedef enum
 PALEXPORT int32_t SystemNative_FStat(intptr_t fd, FileStatus* output);
 
 /**
+ * Checks whether the file referred to by fd has an extended ACL.
+ *
+ * Returns 1 if it does, 0 if it does not or the platform has no extended ACLs, and -1 on failure. Sets errno on failure.
+ */
+PALEXPORT int32_t SystemNative_FHasExtendedAcl(intptr_t fd);
+
+/**
  * Get file status from a full path. Implemented as shim to stat(2).
  *
  * Returns 0 for success, -1 for failure. Sets errno on failure.
@@ -455,6 +462,12 @@ PALEXPORT int32_t SystemNative_ReadDir(DIR* dir, DirectoryEntry* outputEntry);
  * Returns a DIR struct containing info about the current path or NULL on failure; sets errno on fail.
  */
 PALEXPORT DIR* SystemNative_OpenDir(const char* path);
+
+/**
+ * Returns a DIR struct for the directory referred to by fd or NULL on failure; sets errno on fail.
+ * On success, the returned stream owns fd and closing it with CloseDir also closes fd.
+ */
+PALEXPORT DIR* SystemNative_FdOpenDir(intptr_t fd);
 
 /**
  * Closes the directory stream opened by opendir and returns 0 on success. On fail, -1 is returned and errno is set

@@ -144,6 +144,23 @@ check_symbol_exists(
     fcntl.h
     HAVE_F_DUPFD)
 
+check_symbol_exists(
+    fdopendir
+    dirent.h
+    HAVE_FDOPENDIR)
+
+check_c_source_compiles(
+    "
+    #include <sys/types.h>
+    #include <sys/acl.h>
+    int main(void)
+    {
+        acl_t acl = acl_get_fd_np(0, ACL_TYPE_EXTENDED);
+        return acl == NULL;
+    }
+    "
+    HAVE_ACL_TYPE_EXTENDED)
+
 check_function_exists(
     getifaddrs
     HAVE_GETIFADDRS)

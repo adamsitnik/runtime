@@ -3,13 +3,12 @@
 
 using System;
 using System.Runtime.InteropServices;
-using Microsoft.Win32.SafeHandles;
 
 internal static partial class Interop
 {
     internal static partial class Sys
     {
         [LibraryImport(Libraries.SystemNative, EntryPoint = "SystemNative_FChMod", SetLastError = true)]
-        internal static partial int FChMod(SafeFileHandle fd, int mode);
+        internal static partial int FChMod(SafeHandle fd, int mode);
     }
 }

@@ -53,6 +53,10 @@ internal static partial class Interop
         [LibraryImport(Libraries.SystemNative, EntryPoint = "SystemNative_OpenDir", StringMarshalling = StringMarshalling.Utf8, SetLastError = true)]
         internal static partial IntPtr OpenDir(string path);
 
+        /// <summary>Opens a directory stream for the file descriptor. On success, the stream owns the descriptor.</summary>
+        [LibraryImport(Libraries.SystemNative, EntryPoint = "SystemNative_FdOpenDir", SetLastError = true)]
+        internal static partial IntPtr FdOpenDir(nint fd);
+
         [LibraryImport(Libraries.SystemNative, EntryPoint = "SystemNative_ReadDir")]
         internal static unsafe partial int ReadDir(IntPtr dir, DirectoryEntry* outputEntry);
 

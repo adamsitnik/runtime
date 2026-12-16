@@ -10,5 +10,8 @@ internal static partial class Interop
     {
         [LibraryImport(Libraries.SystemNative, EntryPoint = "SystemNative_OpenAt", StringMarshalling = StringMarshalling.Utf8, SetLastError = true)]
         internal static partial SafeFileHandle OpenAt(SafeFileHandle directoryHandle, string path, OpenFlags flags, int mode);
+
+        [LibraryImport(Libraries.SystemNative, EntryPoint = "SystemNative_OpenAt", SetLastError = true)]
+        internal static unsafe partial nint OpenAt(SafeHandle directoryHandle, byte* path, OpenFlags flags, int mode);
     }
 }

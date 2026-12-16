@@ -394,7 +394,7 @@ namespace Microsoft.Win32.SafeHandles
         /// <param name="options">The FileOptions provided to the stream's constructor</param>
         /// <param name="failForSymlink">Whether to cause ELOOP error when opening a symlink</param>
         /// <returns>The flags value to be passed to the open system call.</returns>
-        private static Interop.Sys.OpenFlags PreOpenConfigurationFromOptions(FileMode mode, FileAccess access, FileShare share, FileOptions options, bool failForSymlink)
+        internal static Interop.Sys.OpenFlags PreOpenConfigurationFromOptions(FileMode mode, FileAccess access, FileShare share, FileOptions options, bool failForSymlink)
         {
             // Translate FileMode.  Most of the values map cleanly to one or more options for open.
             Interop.Sys.OpenFlags flags = default;
@@ -471,7 +471,7 @@ namespace Microsoft.Win32.SafeHandles
             return flags;
         }
 
-        private bool Init(string path, FileMode mode, FileAccess access, FileShare share, FileOptions options, long preallocationSize,
+        private bool Init(string? path, FileMode mode, FileAccess access, FileShare share, FileOptions options, long preallocationSize,
                           out long fileLength, out UnixFileMode filePermissions)
         {
             Interop.Sys.FileStatus status = default;
@@ -540,6 +540,7 @@ namespace Microsoft.Win32.SafeHandles
             {
                 FStatCheckIO(path, ref status, ref statusHasValue);
 
+                Debug.Assert(path is not null);
                 Interop.Sys.FileStatus pathStatus;
                 if (Interop.Sys.Stat(path, out pathStatus) < 0)
                 {
@@ -607,6 +608,7 @@ namespace Microsoft.Win32.SafeHandles
 
                     // Delete the file we've created.
                     Debug.Assert(mode == FileMode.Create || mode == FileMode.CreateNew);
+                    Debug.Assert(path is not null);
                     Interop.Sys.Unlink(path);
 
                     throw new IOException(SR.Format(errorInfo.Error == Interop.Error.EFBIG
@@ -617,6 +619,20 @@ namespace Microsoft.Win32.SafeHandles
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// Initializes the handle for a file opened relative to a directory handle. The handle has no path,
+        /// so the file can't be truncated, preallocated or deleted on close here; the caller is responsible for that.
+        /// </summary>
+        internal void InitializeForRelativeOpen(nint fd, FileMode mode, FileAccess access, FileShare share, FileOptions options)
+        {
+            Debug.Assert(mode is not (FileMode.Create or FileMode.Truncate));
+            Debug.Assert((options & FileOptions.DeleteOnClose) == 0);
+
+            SetHandle(fd);
+            bool initialized = Init(path: null, mode, access, share, options, preallocationSize: 0, out _, out _);
+            Debug.Assert(initialized);
         }
 
         private bool CanLockTheFile(Interop.Sys.LockOperations lockOperation, FileAccess access)
@@ -631,7 +647,7 @@ namespace Microsoft.Win32.SafeHandles
             return Interop.Sys.FileSystemSupportsLocking(this, lockOperation, accessWrite: (access & FileAccess.Write) != 0);
         }
 
-        private void FStatCheckIO(string path, ref Interop.Sys.FileStatus status, ref bool statusHasValue)
+        private void FStatCheckIO(string? path, ref Interop.Sys.FileStatus status, ref bool statusHasValue)
         {
             if (!statusHasValue)
             {
